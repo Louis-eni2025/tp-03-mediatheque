@@ -18,7 +18,9 @@ jsonpath "$" count == 1
 
 # Récupérer un document qui n'existe pas par titre
 GET {{base}}/api/documents?titre=Le%20Grand%20Prince
-HTTP 404
+HTTP 200
+[Asserts]
+jsonpath "$" count == 0
 
 # Récupérer un document par titre avec moins de 3 caractères
 GET {{base}}/api/documents?titre=Le

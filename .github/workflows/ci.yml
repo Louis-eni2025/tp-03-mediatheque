@@ -94,3 +94,32 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+
+  tests-api:
+    needs: tests-unitaires
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: gacts/install-hurl@v1
+        with:
+          version: 8.1.0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Construire l'API
+        run: ./mvnw -B package -DskipTests
+      - name: Attendre que l'API soit prête
+        run: |
+          java -jar target/mediatheque-api.jar > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 1 http://localhost:8080/health; then
+              echo "API prête"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "L'API n'a pas répondu après 30 secondes"
+          exit 1
+      - run: hurl --test --variable base=http://localhost:8080 tests-api/
