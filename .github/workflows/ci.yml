@@ -110,7 +110,7 @@ jobs:
           cache: maven
       - name: Attendre que l'API soit prête
         run: |
-          java -jar target\mediatheque-api.jar > api.log 2>&1 &
+          java -jar target/mediatheque-api.jar > api.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -sf --max-time 1 http://localhost:8080/health; then
               echo "API prête"
