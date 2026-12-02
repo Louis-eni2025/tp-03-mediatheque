@@ -123,3 +123,62 @@ jobs:
           echo "L'API n'a pas répondu après 30 secondes"
           exit 1
       - run: hurl --test --variable base=http://localhost:8080 tests-api/
+
+  performance:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Construire l'API
+        run: ./mvnw -B package -DskipTests
+      - name: Démarrer l'API
+        run: |
+          java -jar target/mediatheque-api.jar > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 1 http://localhost:8080/health; then
+              echo "API prête"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "L'API n'a pas répondu après 30 secondes"
+          cat api.log
+          exit 1
+      - name: Installer JMeter 5.6.3
+        run: |
+          curl -fsSLo /tmp/apache-jmeter.tgz https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-5.6.3.tgz
+          tar -xzf /tmp/apache-jmeter.tgz -C "$RUNNER_TEMP"
+      - name: Exécuter le plan JMeter
+        run: "$RUNNER_TEMP/apache-jmeter-5.6.3/bin/jmeter" -n -t perf/recherche.jmx -Jutilisateurs=20 -l resultats.jtl -e -o rapport-jmeter
+      - name: Vérifier le P95
+        run: |
+          python3 - <<'PY'
+          import csv
+          import math
+          import sys
+
+          with open("resultats.jtl", newline="", encoding="utf-8") as results:
+              samples = [int(row["elapsed"]) for row in csv.DictReader(results)]
+
+          if not samples:
+              sys.exit("Aucune mesure trouvée dans resultats.jtl")
+
+          samples.sort()
+          p95 = samples[math.ceil(0.95 * len(samples)) - 1]
+          print(f"P95 : {p95} ms (seuil : 300 ms)")
+          if p95 > 300:
+              sys.exit("Le P95 dépasse le seuil autorisé de 300 ms")
+          PY
+      - name: Publier le rapport JMeter
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapport-jmeter
+          path: |
+            rapport-jmeter/
+            resultats.jtl
+          if-no-files-found: warn

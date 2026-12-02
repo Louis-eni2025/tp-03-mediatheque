@@ -25,3 +25,9 @@ jsonpath "$" count == 0
 # Récupérer un document par titre avec moins de 3 caractères
 GET {{base}}/api/documents?titre=Le
 HTTP 400
+
+# Récupérer un document qui n'existe pas par titre
+GET {{base}}/api/documents?titre=germinal
+HTTP 200
+[Asserts]
+duration < 300
