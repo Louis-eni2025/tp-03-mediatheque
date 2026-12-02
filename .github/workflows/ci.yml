@@ -108,6 +108,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Construire l'API
+        run: ./mvnw -B package -DskipTests
       - name: Attendre que l'API soit prête
         run: |
           java -jar target/mediatheque-api.jar > api.log 2>&1 &
